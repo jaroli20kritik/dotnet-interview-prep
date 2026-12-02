@@ -10,5 +10,5 @@ window.ROAD=[
 window.DAYS={};
 window.WEAK=[];
 /* Number of days published so far: bump this when a new day file is added */
-window.PUBLISHED=2;
-window.QCOUNT=35; /* total questions published */
+window.PUBLISHED=11;
+window.QCOUNT=185; /* total questions published */
