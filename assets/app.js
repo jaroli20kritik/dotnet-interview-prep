@@ -7,6 +7,8 @@ const ROAD=window.ROAD,DAYS=window.DAYS,WEAK=window.WEAK;
 let marks=store.get("np45marks",{}),showHi=store.get("np45hi",true),done=store.get("np45done",{});
 const pub=Object.keys(DAYS).map(Number).sort((x,y)=>x-y),latest=pub[pub.length-1];
 const current=()=>pub.find(n=>!done[n])??latest;
+const unlocked=n=>n===1||!!done[n-1];
+const open_=n=>!!DAYS[n]&&unlocked(n);
 let view="today",day=current(),tab="qa",filt="all",open={},welcome=null;
 function head(){const c=current(),n=Object.keys(done).filter(k=>done[k]).length,pct=Math.round(n/45*100);
 $("#pt").textContent="Day "+c+" of 45";$("#pb").style.width=Math.max(pct,2)+"%";$("#pp").textContent=pct+"%"}
@@ -15,12 +17,12 @@ const okCount=d=>DAYS[d].qa.filter((q,i)=>marks[d+"-"+i]==="ok").length;
 function complete(d){done[d]=true;store.set("np45done",done);head();const nx=d+1;
 if(DAYS[nx]){welcome=d;location.hash="#day-"+nx;if(day===nx){tab="concepts";render()}scrollTo(0,0)}else render()}
 function finishCard(d){const nx=d+1,has=!!DAYS[nx],t=ROAD[nx-1];
-if(done[d])return `<div class="card fin done"><div><b>Day ${d} completed</b><span>${has?"Day "+nx+" is ready for you.":nx<=45?"Day "+nx+" ("+esc(t[2])+") is coming soon.":"You've finished all 45 days."}</span></div>${has?`<a class="btn pri" href="#day-${nx}">Start Day ${nx} →</a>`:""}</div>`;
+if(done[d])return `<div class="card fin done"><div><b>Day ${d} completed</b><span>${has?"Day "+nx+" is ready for you.":nx<=45?"Day "+nx+" ("+esc(t[2])+") will unlock here as soon as it's published.":"You've finished all 45 days."}</span></div>${has?`<a class="btn pri" href="#day-${nx}">Start Day ${nx} →</a>`:""}</div>`;
 return `<div class="card fin"><div><b>Finished today's prep?</b><span>${okCount(d)} of ${DAYS[d].qa.length} questions marked understood. Completing the day opens ${has?"Day "+nx:"the next day as soon as it's published"}.</span></div><button class="btn pri" data-complete="${d}">Complete Day ${d}${has?" & start Day "+nx+" →":""}</button></div>`}
 function solHtml(s){return `<details><summary>Show solution</summary>${codeBlock(s.code)}${s.expl||""}</details>`}
 
 function side(){let h="",w="";for(const [n,wk,t] of ROAD){if(wk!==w){w=wk;h+=`<div class="wk">${esc(wk)}</div>`}
-const has=DAYS[n];h+=has?`<a class="dl${view==="today"&&day===n?" on":""}" href="#day-${n}"><span>Day ${n} · ${esc(t)}</span>${done[n]?"<small>Done</small>":""}</a>`:`<div class="dl lock"><span>Day ${n} · ${esc(t)}</span><small>soon</small></div>`}
+const has=open_(n);h+=has?`<a class="dl${view==="today"&&day===n?" on":""}" href="#day-${n}"><span>Day ${n} · ${esc(t)}</span>${done[n]?"<small>Done</small>":""}</a>`:`<div class="dl lock"><span>Day ${n} · ${esc(t)}</span><small>${unlocked(n)?"soon":"locked"}</small></div>`}
 $("#side").innerHTML=h;$("#sideLbl").textContent=view==="today"?"Day "+day+" · "+DAYS[day].title:"Choose a day (1–45)"}
 function codeBlock(c){return `<div class="code"><pre><code>${esc(c)}</code></pre><button data-copy>Copy</button></div>`}
 function qCard(q,i,d){const id=d+"-"+i,m=marks[id],isOpen=open[id]??(i===0);
@@ -44,21 +46,24 @@ if(tab!=="qa")body+=finishCard(day);
 const ok=okCount(day),tot=D.qa.length;
 $("#main").innerHTML=`<div style="display:flex;flex-direction:column;gap:10px"><div class="kick">${esc(D.week)}</div>${welcome&&welcome===day-1?`<div class="card fin done" role="status"><div><b>Day ${welcome} completed. Welcome to Day ${day}!</b><span>Start with Concepts, which includes a quick recap of Day ${welcome}.</span></div></div>`:""}<h1>Day ${day} — ${esc(D.title)}</h1><div class="chips">${D.chips.map(c=>`<span class="chip">${esc(c)}</span>`).join("")}</div><div class="dprog"><div class="mbar"><i style="width:${Math.round(ok/tot*100)}%"></i></div><span>${ok} / ${tot} understood${done[day]?" · Day completed":""}</span></div><p class="hint">Tip: hover any word for 2 seconds (press and hold on phone) to see its Hinglish meaning.</p></div>
 <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" class="${tab===k?"on":""}" data-tab="${k}">${esc(l)}</button>`).join("")}</div>${body}`}
-function roadView(){let h="",w="";for(const [n,wk,t] of ROAD){const D=DAYS[n];let st="Upcoming";if(D){st=done[n]?"Completed":okCount(n)+" / "+D.qa.length+" understood"}
+function lockView(){const t=ROAD[day-1],c=current();
+$("#main").innerHTML=`<div class="card sec" style="text-align:center;padding:40px 20px"><h1 style="font-size:28px">Day ${day} is locked</h1><p class="note">${esc(t[2])}</p><p>${unlocked(day)?"This day hasn't been published yet. It will appear here automatically.":"Complete Day "+(day-1)+" to unlock it."}</p><a class="btn pri" style="display:inline-flex;align-items:center;min-height:48px;text-decoration:none" href="#day-${c}">Go to Day ${c}</a></div>`}
+function roadView(){let h="",w="";for(const [n,wk,t] of ROAD){const D=DAYS[n];let st=!unlocked(n)?"Locked":"Coming soon";if(open_(n)){st=done[n]?"Completed":okCount(n)+" / "+D.qa.length+" understood"}
 if(wk!==w){w=wk;h+=`<div class="rm-w">${esc(wk)}</div>`}
-h+=`<div class="rm-r"><b>Day ${n}</b><span>${D?`<a href="#day-${n}">${esc(t)}</a>`:esc(t)}</span><span>${st}</span></div>`}
-$("#main").innerHTML=`<h1>45-day roadmap</h1><p class="note" style="margin:0">New days are added as the preparation progresses.</p><div class="card rm">${h}</div>`}
+h+=`<div class="rm-r"><b>Day ${n}</b><span>${open_(n)?`<a href="#day-${n}">${esc(t)}</a>`:esc(t)}</span><span>${st}</span></div>`}
+$("#main").innerHTML=`<h1>45-day roadmap</h1><p class="note" style="margin:0">Each day unlocks automatically when you complete the previous one.</p><div class="card rm">${h}</div>`}
 function weakView(){const rv=[];for(const d in DAYS)DAYS[d].qa.forEach((q,i)=>{if(marks[d+"-"+i]==="rv")rv.push([d,i,q])});
 $("#main").innerHTML=`<h1>Weak areas</h1>
 <div class="card sec"><h2>Known weak areas</h2>${WEAK.length?`<ul>${WEAK.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:'<p class="note">Nothing listed yet.</p>'}</div>
 <div class="card sec"><h2>Marked "review later" on this device</h2>${rv.length?`<ul>${rv.map(([d,i,q])=>`<li><a href="#day-${d}" data-goq="${d}-${i}">Day ${d} · Q${i+1}</a> — ${esc(q.t)}</li>`).join("")}</ul>`:'<p class="note">No questions marked yet.</p>'}</div>`}
 function searchView(){$("#main").innerHTML=`<h1>Search</h1><input type="search" id="sq" placeholder="Search all questions, e.g. boxing, DB2, StringBuilder" aria-label="Search questions"><div id="sr" style="display:flex;flex-direction:column;gap:10px"></div>`;
-const run=()=>{const v=$("#sq").value.trim().toLowerCase();const out=[];if(v)for(const d in DAYS)DAYS[d].qa.forEach((q,i)=>{if((q.t+" "+q.a+" "+q.h).toLowerCase().includes(v))out.push(`<a class="card dl" href="#day-${d}" data-goq="${d}-${i}" style="padding:14px 16px"><span><b>Day ${d} · Q${i+1}</b> — ${esc(q.t)}</span></a>`)});
+const run=()=>{const v=$("#sq").value.trim().toLowerCase();const out=[];if(v)for(const d in DAYS)if(open_(+d))DAYS[d].qa.forEach((q,i)=>{if((q.t+" "+q.a+" "+q.h).toLowerCase().includes(v))out.push(`<a class="card dl" href="#day-${d}" data-goq="${d}-${i}" style="padding:14px 16px"><span><b>Day ${d} · Q${i+1}</b> — ${esc(q.t)}</span></a>`)});
 $("#sr").innerHTML=v?(out.join("")||'<div class="card empty">No matches.</div>'):""};$("#sq").addEventListener("input",run);$("#sq").focus()}
 function render(){document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===view));side();
-({today:dayView,roadmap:roadView,weak:weakView,search:searchView})[view]()}
+({today:dayView,roadmap:roadView,weak:weakView,search:searchView,locked:lockView})[view]()}
 function route(){const h=location.hash.slice(1);const m=h.match(/^day-(\d+)$/);
-if(m&&DAYS[+m[1]]){view="today";if(day!==+m[1]){day=+m[1];tab=welcome===day-1?"concepts":"qa";filt="all"}else if(welcome!==day-1)welcome=null}else if(["roadmap","weak","search"].includes(h))view=h;else{view="today";day=current();tab="qa"}
+if(m&&+m[1]>=1&&+m[1]<=45&&!open_(+m[1])){view="locked";day=+m[1]}
+else if(m&&DAYS[+m[1]]){view="today";if(day!==+m[1]){day=+m[1];tab=welcome===day-1?"concepts":"qa";filt="all"}else if(welcome!==day-1)welcome=null}else if(["roadmap","weak","search"].includes(h))view=h;else{view="today";day=current();tab="qa"}
 render();$("#side").classList.remove("open");$("#sideBtn").setAttribute("aria-expanded","false")}
 document.addEventListener("click",e=>{const t=e.target.closest("button,a");if(!t)return;
 if(t.dataset.tab){tab=t.dataset.tab;render()}
