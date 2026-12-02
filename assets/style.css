@@ -162,3 +162,11 @@ footer{padding:28px var(--pad);color:var(--mut);font-size:14px;text-align:center
 .wtip.below::after{bottom:auto;top:-6px;transform:rotate(225deg)}
 @media(prefers-reduced-motion:no-preference){.wtip:not([hidden]){animation:tipin .15s ease-out}@keyframes tipin{from{opacity:0;transform:translateY(4px)}}}
 .hint{font-size:13px;color:var(--mut);margin:0}
+/* ===== Day progress & completion ===== */
+.dprog{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--mut)}.dprog .mbar{flex:1;max-width:260px}
+.fin{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:18px 20px;border-color:var(--acc)}
+.fin>div{display:flex;flex-direction:column;gap:2px;flex:1 1 260px}.fin b{font-family:'Space Grotesk',sans-serif;font-size:18px}.fin span{font-size:14px;color:var(--mut)}
+.fin .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;text-decoration:none}
+.fin.done{background:var(--ok);border-color:transparent}.fin.done b{color:var(--okInk)}
+@media(max-width:600px){.fin .btn{flex:1 1 100%}}
+.sec details p{margin:8px 0}.sec ol details{margin:4px 0 10px}

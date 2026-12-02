@@ -152,8 +152,35 @@ f:["Why must GetHashCode be overridden too?","What is ReferenceEquals?"],
 tip:"GetHashCode wali baat bolna aapko fresher se alag karta hai."}
 ],
 coding:[
-{t:"C1 · Reverse a string",p:"Write a method <code>string Reverse(string input)</code> <b>without</b> using Array.Reverse, LINQ Reverse() or StringBuilder helpers. Handle null and empty input.",hint:"Do pointers socho: ek shuru se, ek end se."},
-{t:"C2 · Character frequency",p:"Given <code>\"programming\"</code>, print each character's frequency (for example <code>g:2, m:2, r:2…</code>). Then write a second version using LINQ.",hint:"Dictionary&lt;char,int&gt; ya GroupBy."}],
+{t:"C1 · Reverse a string",p:"Write a method <code>string Reverse(string input)</code> <b>without</b> using Array.Reverse, LINQ Reverse() or StringBuilder helpers. Handle null and empty input.",hint:"Do pointers socho: ek shuru se, ek end se.",
+sol:{code:`public static string Reverse(string input)
+{
+    if (string.IsNullOrEmpty(input)) return input;
+
+    char[] chars = input.ToCharArray();
+    int left = 0, right = chars.Length - 1;
+    while (left < right)
+    {
+        (chars[left], chars[right]) = (chars[right], chars[left]); // swap
+        left++;
+        right--;
+    }
+    return new string(chars);
+}`,expl:"<p><b>Complexity:</b> O(n) time, O(n) extra space (strings are immutable, so a new char array is unavoidable).</p><p><b>Common mistakes:</b> building the result with <code>+=</code> in a loop (O(n²)), forgetting null/empty, and looping to the full length so it swaps twice and gives back the original.</p><p><b>How to present:</b> \"I'll use two pointers from both ends and swap until they meet. That's linear time, and I handle null and empty up front.\" Mention that emoji/surrogate pairs need <code>StringInfo</code> if asked.</p><p class=\"note\">Hinglish: Do ungliyaan — ek shuru pe, ek aakhir pe. Swap karo aur beech mein milne tak andar aao.</p>"}},
+{t:"C2 · Character frequency",p:"Given <code>\"programming\"</code>, print each character's frequency (for example <code>g:2, m:2, r:2…</code>). Then write a second version using LINQ.",hint:"Dictionary&lt;char,int&gt; ya GroupBy.",
+sol:{code:`// Version 1: Dictionary
+var freq = new Dictionary<char, int>();
+foreach (char ch in "programming")
+    freq[ch] = freq.TryGetValue(ch, out int count) ? count + 1 : 1;
+
+foreach (var kv in freq)
+    Console.WriteLine(kv.Key + ":" + kv.Value);
+
+// Version 2: LINQ
+var result = "programming"
+    .GroupBy(ch => ch)
+    .Select(g => g.Key + ":" + g.Count());
+Console.WriteLine(string.Join(", ", result));`,expl:"<p><b>Complexity:</b> O(n) time, O(k) space where k = distinct characters.</p><p><b>Common mistakes:</b> using <code>ContainsKey</code> + indexer (two lookups instead of one with <code>TryGetValue</code>), and nested loops (O(n²)).</p><p><b>How to present:</b> \"One pass with a dictionary gives linear time. The LINQ version is more readable; in a hot path I'd prefer the dictionary.\"</p><p class=\"note\">Hinglish: Har character ko dictionary mein ginti ke saath rakho — ek hi baar string ghoomni padti hai.</p>"}}],
 sql:{schema:`-- DB2
 CREATE TABLE EMPLOYEE (
   EMP_ID   INTEGER NOT NULL PRIMARY KEY,
@@ -163,8 +190,39 @@ CREATE TABLE EMPLOYEE (
   EMAIL    VARCHAR(100)
 );`,
 items:[
-{t:"S1 · Second highest salary",p:"Find the second highest salary. Give at least 2 approaches, and think about what happens if two people share the top salary."},
-{t:"S2 · Duplicate emails",p:"Find emails that appear more than once, along with their count."}]},
+{t:"S1 · Second highest salary",p:"Find the second highest salary. Give at least 2 approaches, and think about what happens if two people share the top salary.",
+sol:{code:`-- DB2 · Approach 1: subquery (ties at the top are handled)
+SELECT MAX(SALARY) AS SECOND_HIGHEST
+FROM EMPLOYEE
+WHERE SALARY < (SELECT MAX(SALARY) FROM EMPLOYEE);
+
+-- DB2 · Approach 2: DENSE_RANK (easy to change to nth)
+SELECT DISTINCT SALARY
+FROM (SELECT SALARY,
+             DENSE_RANK() OVER (ORDER BY SALARY DESC) AS RNK
+      FROM EMPLOYEE) T
+WHERE RNK = 2;
+
+-- DB2 · Approach 3: OFFSET / FETCH (DB2 LUW 11.1+, z/OS 12+)
+SELECT DISTINCT SALARY
+FROM EMPLOYEE
+ORDER BY SALARY DESC
+OFFSET 1 ROW FETCH FIRST 1 ROW ONLY;`,expl:"<p><b>Ties:</b> if two people earn the top salary, approaches 1 and 2 still return the next lower salary. ROW_NUMBER would wrongly return the duplicate top value.</p><p><b>NULLs:</b> MAX and DENSE_RANK ignore/sort NULL salaries, so filter <code>WHERE SALARY IS NOT NULL</code> if needed.</p><p><b>How to present:</b> give the subquery first (works everywhere), then DENSE_RANK as the scalable answer for nth highest.</p><p class=\"note\">Hinglish: Sabse bade se chhota sabse bada = second highest. DENSE_RANK barabar salary ko ek hi rank deta hai, isliye ties mein safe hai.</p>"}},
+{t:"S2 · Duplicate emails",p:"Find emails that appear more than once, along with their count.",
+sol:{code:`-- DB2
+SELECT EMAIL, COUNT(*) AS CNT
+FROM EMPLOYEE
+WHERE EMAIL IS NOT NULL
+GROUP BY EMAIL
+HAVING COUNT(*) > 1
+ORDER BY CNT DESC;
+
+-- Case-insensitive duplicates
+SELECT LOWER(EMAIL) AS EMAIL, COUNT(*) AS CNT
+FROM EMPLOYEE
+GROUP BY LOWER(EMAIL)
+HAVING COUNT(*) > 1;`,expl:"<p><b>Key idea:</b> WHERE filters rows before grouping; HAVING filters groups after aggregation.</p><p><b>Follow-up to expect:</b> \"Now delete the duplicates, keeping the lowest EMP_ID\" — that comes on Day 10 with ROW_NUMBER.</p><p class=\"note\">Hinglish: Email ke hisaab se group banao, phir sirf woh groups rakho jinki ginti 1 se zyada hai.</p>"}}]},
 yourTurn:["Can a struct inherit from a class? Can it implement an interface?","What exactly happens in memory during unboxing, and when does it throw?","If I pass a List<int> to a method (without ref) and the method does list = new List<int>();, does the caller's list change? What if it does list.Add(5)?","Why is a static constructor not allowed to have access modifiers or parameters?","Scenario: a page shows \"Object reference not set to an instance of an object\" only for some applicants. How would you find and fix it?"],
+yourTurnAns:["No, a struct can't inherit from a class or another struct (it implicitly derives from System.ValueType). Yes, it can implement interfaces.","The runtime checks that the object is a boxed value of exactly the target type, then copies the value out of the heap object into the variable. It throws InvalidCastException if the type doesn't match (even int → long) and NullReferenceException if the object is null.","list = new List<int>() doesn't affect the caller: the method only reassigned its own copy of the reference. list.Add(5) does: both references point to the same object.","The CLR calls it automatically, exactly once, before first use. Nobody calls it, so there's no way to pass arguments, and an access modifier would be meaningless.","Read the stack trace or logs to find the exact line, then identify which object is null for those applicants (often optional data such as an address or nominee). Reproduce with that applicant's data, fix it with validation and null-safe code (?. and ??), add logging around it, and correct bad data at the source if needed."],
 revision:["Value type = copy of the data, reference type = copy of the address. Stack/heap is a detail, copy semantics is the real difference.","Boxing → heap allocation + GC pressure, so prefer generics.","DB NULL = DBNull.Value. Use T?, ?? and ?.","String is immutable, so use StringBuilder in loops.","Money = decimal, never double.","const (compile time) vs readonly (constructor) vs static readonly (runtime, shared).","Static constructor: once, automatic, no params. Base constructor runs before derived.","Override Equals → override GetHashCode too."],
 review:null};
